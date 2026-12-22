@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # -*- coding: UTF-8 -*-
 
-""" text_to_music_folder_format 1.0
+""" text_to_music_folder_format 1.1
 Alfred Workflow Python script that formats text as music folder
 names following the pattern "Artist_Name - Album_Name_(year)"
 """
