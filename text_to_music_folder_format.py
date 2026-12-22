@@ -16,6 +16,13 @@ text_str = sys.argv[1]
 # Replace undescores with spaces
 text_str = text_str.replace("_", " ")
 
+# Normalize every kind of dash to a plain hyphen-minus:
+# hyphen (U+2010), non-breaking hyphen (U+2011), figure dash (U+2012),
+# en dash (U+2013), em dash (U+2014), horizontal bar (U+2015),
+# minus sign (U+2212), small em dash (U+FE58), small hyphen-minus (U+FE63)
+# and fullwidth hyphen-minus (U+FF0D)
+text_str = re.sub("[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]", "-", text_str)
+
 # Add spaces before and after dashes separating artist and album
 dash_without_spaces = re.search("[A-Za-zÀ-ÖØ-öø-ÿ0-9_,.\s]+[^_\s][-][^_\s][A-Za-zÀ-ÖØ-öø-ÿ0-9_,.()\s]+", text_str)
 if dash_without_spaces:
@@ -70,9 +77,17 @@ non_capitalized_words_dict = {
                              }
 text_first_word = text_str.split(" ")[0]
 text_without_first_word = ' '.join(text_str.split(" ")[1:])
-for expression in non_capitalized_words_dict.keys():
-    if expression in text_without_first_word:
-        text_without_first_word = text_without_first_word.replace(expression, non_capitalized_words_dict[expression])
+# Match only whole words, so words that merely start with (or contain) an
+# expression, like "Andrew", "Theory" or "Intouchables", are left untouched.
+# Longer expressions go first so "As Long As" wins over "As".
+non_capitalized_words_regex = re.compile(
+    r"(?<![\w'’])("
+    + "|".join(re.escape(expression) for expression in
+               sorted(non_capitalized_words_dict, key=len, reverse=True))
+    + r")(?![\w'’])")
+text_without_first_word = non_capitalized_words_regex.sub(
+    lambda match: non_capitalized_words_dict[match.group(1)],
+    text_without_first_word)
 text_str = text_first_word + " " + text_without_first_word
 
 # Replace spaces with undescores
@@ -82,11 +97,14 @@ text_str = text_str.replace(" ", "_")
 text_str = text_str.replace("/", "&")
 
 # Format the dash separating the artist and the album
-dash_without_spaces = re.search("A-Za-zÀ-ÖØ-öø-ÿ0-9]+-[A-Za-zÀ-ÖØ-öø-ÿ0-9]+", text_str)
-if dash_without_spaces:
-    text_str = text_str.replace("-", " - ")
+# Prefer a spaced dash ("_-_" at this point); only when there is none, use
+# a dash written between two letters or digits, such as "Artist-Album".
+# Replace only the first one, so hyphens inside names (e.g. "A-ha") survive.
+if "_-_" in text_str:
+    text_str = text_str.replace("_-_", " - ", 1)
 else:
-    text_str = text_str.replace("_-_", " - ")
+    text_str = re.sub(r"(?<=[A-Za-zÀ-ÖØ-öø-ÿ0-9])-(?=[A-Za-zÀ-ÖØ-öø-ÿ0-9])",
+                      " - ", text_str, count=1)
 
 # Capitalize the first word of the album
 album = text_str.split(" - ")[1]
