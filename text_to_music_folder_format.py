@@ -33,8 +33,45 @@ if spaced_dash.search(text_str):
 else:
     text_str = text_str.replace("-", " - ", 1)
 
-# Capitalize every word
-text_str = ' '.join([word.capitalize() for word in text_str.split(' ')])
+# Capitalize every word, and every part of a hyphenated word ("Jay-Z").
+# Words typed in capitals ("MTV", "R&B", "AC/DC") are taken as acronyms and
+# kept, unless the whole text was typed in capitals.
+text_all_upper = text_str.isupper()
+
+
+def capitalize_part(part):
+    typed_as_acronym = (not text_all_upper and part.isupper()
+                        and len(re.sub(r"[\W\d_]", "", part)) >= 2)
+    return part if typed_as_acronym else part.capitalize()
+
+
+text_str = ' '.join(['-'.join([capitalize_part(part) for part in word.split('-')])
+                     for word in text_str.split(' ')])
+
+# Write well-known acronyms in upper case even when typed in lower case.
+# Add more here; avoid ones that are also common words ("US", "LA", "IT").
+acronyms = [
+            "BBC",
+            "CD",
+            "DJ",
+            "DVD",
+            "EP",
+            "LP",
+            "MC",
+            "MTV",
+            "NYC",
+            "OST",
+            "R&B",
+            "TV",
+            "UFO",
+            "UK",
+            "USA"
+           ]
+text_str = re.sub(r"(?<![\w'’])("
+                  + "|".join(re.escape(acronym) for acronym in acronyms)
+                  + r")(?![\w'’])",
+                  lambda match: match.group(1).upper(), text_str,
+                  flags=re.IGNORECASE)
 
 # Write Roman numerals (I to XXXIX) in upper case, e.g. "Ii" -> "II".
 # Limited to I, V and X so ordinary words such as "Mix" or "Civil" are kept.
@@ -96,9 +133,19 @@ non_capitalized_words_regex = re.compile(
     + "|".join(re.escape(expression) for expression in
                sorted(non_capitalized_words_dict, key=len, reverse=True))
     + r")(?![\w'’])")
+def lower_non_capitalized_word(match):
+    """Lowercase the expression, unless it starts a hyphenated word: "Up-Tempo"
+    stays as it is, while "Rock-And-Roll" becomes "Rock-and-Roll"."""
+    text = match.string
+    starts_hyphenated_word = (text[match.end():match.end() + 1] == "-"
+                              and text[match.start() - 1:match.start()] != "-")
+    if starts_hyphenated_word:
+        return match.group(1)
+    return non_capitalized_words_dict[match.group(1)]
+
+
 text_without_first_word = non_capitalized_words_regex.sub(
-    lambda match: non_capitalized_words_dict[match.group(1)],
-    text_without_first_word)
+    lower_non_capitalized_word, text_without_first_word)
 text_str = text_first_word + " " + text_without_first_word
 
 # Replace spaces with undescores
@@ -126,10 +173,56 @@ text_str = text_str.split(" - ")[0] + " - " + album
 # Wrap a trailing four-digit year in parentheses whatever the album name
 # contains (dashes, digits, symbols...), as long as the album is not just
 # the year itself
+# When the album ends with an edition term just before the year, the term
+# goes inside the parentheses with it: "Album_(live,_2001)". Spelling below
+# (lower case but for acronyms and proper adjectives) is the one written out,
+# whatever the case of the input.
+special_terms = [
+                 "anniversary edition",
+                 "bonus tracks",
+                 "bonus tracks edition",
+                 "box set",
+                 "collaboration",
+                 "compilation",
+                 "deluxe edition",
+                 "demo",
+                 "EP",
+                 "expanded edition",
+                 "Japanese edition",
+                 "limited edition",
+                 "live",
+                 "LP",
+                 "remaster",
+                 "remastered",
+                 "remixes",
+                 "reissue",
+                 "single",
+                 "special edition",
+                 "split",
+                 "split EP"
+                ]
+special_terms_dict = {term.lower(): term for term in special_terms}
+# Longer terms go first so "Split EP" wins over "EP". The term may already
+# be in parentheses or after a dash, and the year may already be formatted:
+# "Album Live 2001", "Album (Live) 2001", "Album - Live 2001",
+# "Album (Live, 2001)". An ordinal is kept too: "(20th_Anniversary_Edition,_2016)".
+special_term_regex = re.compile(
+    r"^(.+?)(?:_-)?_\(?([0-9]+(?:st|nd|rd|th)_)?("
+    + "|".join(re.escape(term).replace(r"\ ", "_") for term in
+               sorted(special_terms, key=len, reverse=True))
+    + r")\)?,?_\(?([0-9]{4})\)?$",
+    re.IGNORECASE)
+
 artist, album = text_str.split(" - ", 1)
-if re.search(r".+_[0-9]{4}$", album):
+special_term_match = special_term_regex.search(album)
+if special_term_match:
+    album_name, ordinal, term, year = special_term_match.groups()
+    term = special_terms_dict[term.replace("_", " ").lower()]
+    album = (album_name + "_(" + (ordinal or "").lower()
+             + term.replace(" ", "_") + ",_" + year + ")")
+elif re.search(r".+_[0-9]{4}$", album):
     album = re.sub(r"([0-9]{4})$", r"(\1)", album)
-    text_str = artist + " - " + album
+text_str = artist + " - " + album
 
 # Alfred's JSON expected result
 text_str_json = {"items":
