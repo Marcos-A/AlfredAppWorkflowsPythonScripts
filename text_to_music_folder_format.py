@@ -112,10 +112,13 @@ album = album[0].upper() + album[1:]
 text_str = text_str.split(" - ")[0] + " - " + album
 
 # Format the year of release
-release_year_without_parenthesis = re.search("[A-Za-zÀ-ÖØ-öø-ÿ0-9_,.]+\s[-]\s[A-Za-zÀ-ÖØ-öø-ÿ_,.]+[_][0-9]{4}$", text_str)
-if release_year_without_parenthesis:
-    release_year = "(" + re.search("[0-9]{4}$", text_str).group(0) + ")"
-    text_str = re.sub("[0-9]{4}$", release_year, text_str)
+# Wrap a trailing four-digit year in parentheses whatever the album name
+# contains (dashes, digits, symbols...), as long as the album is not just
+# the year itself
+artist, album = text_str.split(" - ", 1)
+if re.search(r".+_[0-9]{4}$", album):
+    album = re.sub(r"([0-9]{4})$", r"(\1)", album)
+    text_str = artist + " - " + album
 
 # Alfred's JSON expected result
 text_str_json = {"items":
