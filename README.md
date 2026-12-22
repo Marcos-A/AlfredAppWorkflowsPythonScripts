@@ -6,7 +6,8 @@
   <a href="#scripts">Scripts</a> &nbsp;·&nbsp;
   <a href="#requirements">Requirements</a> &nbsp;·&nbsp;
   <a href="#setting-up-a-workflow">Setup</a> &nbsp;·&nbsp;
-  <a href="#music-folder-names">Music folder names</a>
+  <a href="#music-folder-names">Music folder names</a> &nbsp;·&nbsp;
+  <a href="#license">License</a>
 </p>
 
 ---
@@ -81,3 +82,7 @@ What it takes care of:
 - **Symbols.** Slashes become ampersands (`AC/DC` → `AC&DC`), since slashes cannot be used in folder names.
 
 The lists of small words, acronyms and edition terms are at the top of each step in the script, so they are easy to extend.
+
+## License
+
+[MIT](LICENSE) © Marcos Alcocer-Gil
