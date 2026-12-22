@@ -24,12 +24,23 @@ text_str = text_str.replace("_", " ")
 text_str = re.sub("[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]", "-", text_str)
 
 # Add spaces before and after dashes separating artist and album
-dash_without_spaces = re.search("[A-Za-zÀ-ÖØ-öø-ÿ0-9_,.\s]+[^_\s][-][^_\s][A-Za-zÀ-ÖØ-öø-ÿ0-9_,.()\s]+", text_str)
-if dash_without_spaces:
-    text_str = text_str.replace("-", " - ")
+# Only one dash is the separator: the first one with a space on either side
+# or, when there is none, the first one at all. Hyphens in names such as
+# "Blink-182" or "A-ha" are left untouched.
+spaced_dash = re.compile(r"\s*-\s+|\s+-\s*")
+if spaced_dash.search(text_str):
+    text_str = spaced_dash.sub(" - ", text_str, count=1)
+else:
+    text_str = text_str.replace("-", " - ", 1)
 
 # Capitalize every word
 text_str = ' '.join([word.capitalize() for word in text_str.split(' ')])
+
+# Write Roman numerals (I to XXXIX) in upper case, e.g. "Ii" -> "II".
+# Limited to I, V and X so ordinary words such as "Mix" or "Civil" are kept.
+text_str = re.sub(r"(?<![\w'’])(?=[ivx])(X{0,3}(?:IX|IV|V?I{0,3}))(?![\w'’])",
+                  lambda match: match.group(1).upper(), text_str,
+                  flags=re.IGNORECASE)
 
 # Convert to lower case prepositions and conjunctions of four or fewer letters
 non_capitalized_words_dict = {
